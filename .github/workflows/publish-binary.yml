@@ -1,0 +1,29 @@
+name: Publish binary
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - group_vars/all.yml
+      - group_vars/mainnet.yml
+      - .github/workflows/publish-binary.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validator:
+    uses: encapsulate-xyz/.github/.github/workflows/publish-binary.yml@main
+    with:
+      project: supra
+      component: validator # the inventory type
+      version_key: .supra.validator.version
+      image_key: .supra.validator.source_url
+      env_files: group_vars/mainnet.yml
+      # Changing a rule rebuilds the published versions from the same images and replaces them at the
+      # same URL (the old ones are kept under <version>/replaced/). Runs only from main, via the
+      # publish-binary environment that holds the SPACES_* secrets.
+      files: |
+        /supra/supra -> bin/supra
+    secrets: inherit

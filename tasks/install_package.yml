@@ -1,0 +1,91 @@
+---
+# Installs files from a package that .github/workflows/publish-binary.yml built from the upstream image.
+# package_base_url: binary_source_url, the bucket folder of the project
+# package_component and package_version: the package is
+#   <component>/<version>/<component>-<version>-linux-<system_architecture>.tar.gz, checked against the .sha256 next to it
+# package_files: list of { src: path in the package, dest: path on the server, mode, owner and group (default root) }.
+#   A src ending in / installs every file under that directory into dest (ending in /), each with mode;
+#   its subdirectories are created with mode 0755. exclude: file name patterns under it to leave out (optional).
+- name: Create a temporary directory
+  ansible.builtin.tempfile:
+    state: directory
+  register: package_tmp
+
+- name: Download and install the package
+  vars:
+    package_name: "{{ package_component }}-{{ package_version }}-linux-{{ system_architecture }}.tar.gz"
+    package_url: "{{ package_base_url }}/{{ package_component }}/{{ package_version }}/{{ package_name }}"
+  block:
+    - name: Download the package
+      ansible.builtin.get_url:
+        url: "{{ package_url }}"
+        dest: "{{ package_tmp.path }}/{{ package_url | basename }}"
+        checksum: "sha256:{{ package_url }}.sha256"
+        mode: "0600"
+        timeout: 300
+
+    - name: Extract the package
+      ansible.builtin.unarchive:
+        src: "{{ package_tmp.path }}/{{ package_url | basename }}"
+        dest: "{{ package_tmp.path }}"
+        remote_src: true
+
+    - name: Find the contents of the package's directories
+      ansible.builtin.find:
+        paths: "{{ package_tmp.path }}/{{ item.src }}"
+        recurse: true
+        file_type: any
+        excludes: "{{ item.exclude | default(omit) }}"
+      loop: "{{ package_files | selectattr('src', 'search', '/$') }}"
+      loop_control:
+        label: "{{ item.src }}"
+      register: package_found
+
+    # one entry per file or subdirectory to install; directories in package_files are expanded
+    - name: List what to install
+      ansible.builtin.set_fact:
+        package_install: >-
+          {%- set entries = [] -%}
+          {%- for f in package_files | rejectattr('src', 'search', '/$') -%}
+          {%- set _ = entries.append(f | combine({'state': 'file'})) -%}
+          {%- endfor -%}
+          {%- for r in package_found.results | default([]) -%}
+          {%- for f in r.files | sort(attribute='path') -%}
+          {%- set _ = entries.append(r.item | combine({
+                'src': f.path | relpath(package_tmp.path),
+                'dest': r.item.dest ~ (f.path | relpath(package_tmp.path ~ '/' ~ r.item.src)),
+                'state': 'directory' if f.isdir else 'file'})) -%}
+          {%- endfor -%}
+          {%- endfor -%}
+          {{ entries }}
+
+    - name: Create the subdirectories
+      ansible.builtin.file:
+        path: "{{ item.dest }}"
+        state: directory
+        owner: "{{ item.owner | default('root') }}"
+        group: "{{ item.group | default('root') }}"
+        mode: "0755"
+      loop: "{{ package_install | selectattr('state', 'eq', 'directory') }}"
+      loop_control:
+        label: "{{ item.dest }}"
+
+    - name: Install the package files
+      ansible.builtin.copy:
+        src: "{{ package_tmp.path }}/{{ item.src }}"
+        dest: "{{ item.dest }}"
+        remote_src: true
+        owner: "{{ item.owner | default('root') }}"
+        group: "{{ item.group | default('root') }}"
+        mode: "{{ item.mode }}"
+      loop: "{{ package_install | selectattr('state', 'eq', 'file') }}"
+      loop_control:
+        label: "{{ item.dest }}"
+      notify:
+        - Restart service
+
+  always:
+    - name: Remove the temporary directory
+      ansible.builtin.file:
+        path: "{{ package_tmp.path }}"
+        state: absent

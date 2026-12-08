@@ -13,8 +13,14 @@
   ansible.builtin.include_tasks: tasks/apply_ufw_rules.yml
   loop: "{{ validator_ufw_rules }}"
 
-- name: Include copy binary task
-  ansible.builtin.include_tasks: copy_binary.yml
+- name: Install the validator package
+  ansible.builtin.include_tasks: tasks/install_package.yml
+  vars:
+    package_base_url: "{{ supra.validator.binary_source_url }}"
+    package_component: validator
+    package_version: "{{ supra.validator.version }}"
+    package_files:
+      - { src: bin/supra, dest: "{{ validator_bin_dir }}/{{ service_identifier }}", mode: "0755" }
 
 - name: Symlink supra log file
   ansible.builtin.file:
