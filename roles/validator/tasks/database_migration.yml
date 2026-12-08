@@ -8,7 +8,8 @@
   ansible.builtin.command:
     cmd: "{{ validator_bin_dir }}/{{ service_identifier }} data migrate -p {{ validator_smr_settings_file_path }}"
     chdir: "{{ validator_home_dir }}"
-  register: database_migrate_result
-  failed_when: database_migrate_result.rc != 0
+  register: validator_database_migrate_result
+  failed_when: validator_database_migrate_result.rc != 0
+  changed_when: true
   notify:
     - Restart service

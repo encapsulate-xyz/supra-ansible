@@ -12,8 +12,9 @@
   ansible.builtin.command: ./aws/install --update
   args:
     chdir: /tmp
-  register: aws_cli_install_result
-  failed_when: aws_cli_install_result.rc != 0
+  register: snapshot_sync_aws_cli_install_result
+  failed_when: snapshot_sync_aws_cli_install_result.rc != 0
+  changed_when: "'Skipping install' not in snapshot_sync_aws_cli_install_result.stdout"
 
 - name: Clean up the AWS CLI installer folder in /tmp
   ansible.builtin.file:

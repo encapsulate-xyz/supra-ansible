@@ -11,7 +11,7 @@
     printf '%s' "$CLI_PROFILE_PASSWORD"
   args:
     executable: /bin/bash
-  register: cli_profile_password
+  register: validator_cli_profile_password
   changed_when: false
   no_log: true
 
@@ -20,9 +20,9 @@
     command: "{{ validator_bin_dir }}/{{ service_identifier }} profile migrate --supra-home {{ validator_config_dir }}"
     chdir: "{{ validator_home_dir }}"
     responses:
-      (?i)password: "{{ cli_profile_password.stdout | trim }}"
-  register: profile_migrate_result
-  failed_when: profile_migrate_result.rc != 0
+      (?i)password: "{{ validator_cli_profile_password.stdout | trim }}"
+  register: validator_profile_migrate_result
+  failed_when: validator_profile_migrate_result.rc != 0
   no_log: true
   notify:
     - Restart service

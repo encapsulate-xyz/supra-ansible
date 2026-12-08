@@ -10,7 +10,7 @@
     owner: root
     group: root
     mode: "0644"
-  register: user_limits
+  register: snapshot_sync_user_limits
 
 - name: Configure sysctl settings
   ansible.builtin.copy:
@@ -25,8 +25,9 @@
     owner: root
     group: root
     mode: "0644"
-  register: sysctl_settings
+  register: snapshot_sync_sysctl_settings
 
 - name: Apply sysctl settings
   ansible.builtin.command: sysctl --system
-  when: user_limits.changed or sysctl_settings.changed
+  when: snapshot_sync_user_limits.changed or snapshot_sync_sysctl_settings.changed
+  changed_when: true
