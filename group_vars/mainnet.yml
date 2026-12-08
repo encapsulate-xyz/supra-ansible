@@ -1,6 +1,7 @@
 ---
 supra:
   validator:
+    source_url: supraoracles/supra-mainnet-validator-node
     version: v11.7.3
     ports:
       node_public_identity_port: 28000
