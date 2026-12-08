@@ -16,6 +16,7 @@ tmp_dir: /tmp
 
 supra:
   validator:
+    source_url: supraoracles/supra-mainnet-validator-node
     # packages built from source_url (in the env's vars) by .github/workflows/publish-binary.yml
     binary_source_url: https://encapsulate-node-binaries.nyc3.digitaloceanspaces.com/supra
   snapshot_endpoint_url: https://4ecc77f16aaa2e53317a19267e3034a4.r2.cloudflarestorage.com
